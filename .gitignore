@@ -8,3 +8,4 @@ target/
 .idea/
 *.iml
 .clj-kondo/imports/
+scripts/node_modules/

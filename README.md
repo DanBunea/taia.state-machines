@@ -35,6 +35,8 @@ io.github.danbunea/taia.state-machines {:mvn/version "0.1.3"}
 
 ## Transitions
 
+![A coffee machine driven from the REPL: COIN, COIN, CANCEL](docs/img/coffee-actions.gif)
+
 ```clojure
 (sm/transition machine ctx [:EVENT event-params])
 (sm/transition machine ctx [:EVENT event-params] {:state-key :state})
@@ -74,6 +76,8 @@ single-element vector collapses to the keyword `:saving`. If the state is stored
 loses keywords (JSON, for instance), coerce it back to keywords before calling `transition`.
 
 ## Invokes
+
+![One transition, two steps: BREW enters :brewing, its invoke's outcome is the next event](docs/img/coffee-invoke.gif)
 
 A state with `:invoke` runs its `:src` **synchronously, inside the same transition**, as soon as
 a transition takes a target into it. Its outcome is one more event for that state —
@@ -182,6 +186,7 @@ bb dev           # nREPL with RCF enabled: (tests …) blocks run as you evaluat
 bb test          # Kaocha + the RCF (tests …) blocks: unit tests in src, integration tests in test
 bb coverage      # under Cloverage → target/coverage/index.html
 bb format        # cljfmt fix   (bb format:check to verify)
+bb flow-gif      # regenerate docs/img/coffee-*.svg from scripts/coffee_flow_svg.clj, render the GIFs (npm ci in scripts/ first)
 bb jar           # target/taia.state-machines-<version>.jar
 bb install       # jar + install into ~/.m2
 bb deploy        # jar + deploy to Clojars (CLOJARS_USERNAME / CLOJARS_PASSWORD)

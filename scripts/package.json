@@ -1,0 +1,8 @@
+{
+  "name": "taia-state-machines-scripts",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@playwright/test": "1.58.2"
+  }
+}

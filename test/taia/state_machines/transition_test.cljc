@@ -637,3 +637,50 @@
              {:_state :a}
              [:START {}])
  := {:_state :done :attempts 3})
+
+;;; The coffee machine from docs/img/coffee-*.gif: the REPL results the
+;;; animations show (keep scripts/coffee_flow_svg.clj in sync with these).
+
+(tests
+ "coffee: states and actions"
+ (def ^:private coffee
+   {:id :coffee
+    :states {:idle    {:on {:COIN [{:target :ready
+                                    :cond (fn [ctx {:keys [value]}] (>= (+ (:credit ctx) value) 2))
+                                    :actions (fn [ctx {:keys [value]}] (update ctx :credit + value))}
+                                   {:actions (fn [ctx {:keys [value]}] (update ctx :credit + value))}]}}
+             :ready   {:on {:BREW :brewing
+                            :CANCEL {:target :idle :actions (fn [ctx _] (assoc ctx :credit 0))}}}
+             :brewing {:invoke {:id :brew
+                                :src (fn [{:keys [water]}]
+                                       (when (zero? water)
+                                         (throw (ex-info "out of water" {:reason :no-water})))
+                                       {:cup :espresso})
+                                :on-done {:target :served
+                                          :actions (fn [ctx {:keys [cup]}]
+                                                     (-> ctx
+                                                         (assoc :cup cup :credit 0)
+                                                         (update :water dec)))}
+                                :on-error {:target :ready
+                                           :actions (fn [ctx {:keys [reason]}] (assoc ctx :error reason))}}}
+             :served  {:on {:TAKE {:target :idle :actions (fn [ctx _] (dissoc ctx :cup))}}}}})
+
+ "a coin, not enough: add-coin, it stays"
+ (transition coffee {:_state :idle :credit 0} [:COIN {:value 1}])
+ := {:_state :idle :credit 1}
+
+ "another coin: enough, add-coin, → :ready"
+ (transition coffee {:_state :idle :credit 1} [:COIN {:value 1}])
+ := {:_state :ready :credit 2}
+
+ "cancel: refund, → :idle"
+ (transition coffee {:_state :ready :credit 2} [:CANCEL {}])
+ := {:_state :idle :credit 0}
+
+ "brew: → :brewing, brew! runs, :on-done → :served with the cup"
+ (transition coffee {:_state :ready :credit 2 :water 3} [:BREW {}])
+ := {:_state :served :credit 0 :water 2 :cup :espresso}
+
+ "brew with no water: brew! throws, :on-error → :ready with the reason"
+ (transition coffee {:_state :ready :credit 2 :water 0} [:BREW {}])
+ := {:_state :ready :credit 2 :water 0 :error :no-water})
