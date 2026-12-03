@@ -7,6 +7,7 @@ Plain deps.edn library: a hierarchical state machine as a data literal, interpre
 ## Commands
 
 ```shell
+bb dev           # nREPL with dev/ + test/ on the classpath and RCF enabled
 bb test          # Kaocha + RCF inline tests (clojure -M:test)
 bb coverage      # under Cloverage → target/coverage/index.html
 bb format        # cljfmt fix   (bb format:check to verify)
@@ -19,17 +20,24 @@ bb deploy        # jar + deploy to Clojars (CLOJARS_USERNAME / CLOJARS_PASSWORD)
 
 - `src/taia/state_machines/core.cljc` — the public API: Malli-instrumented `transition`, the
   schemas, `make-machine-testable`.
-- `hierarchical_state_machine.cljc` — the interpreter: finds the event's start point, runs its
-  action, enters the target (`enter` loops through a chain of invokes). `invoke.cljc` — one
-  invoke: runs `:src`, follows `:on-done` / `:on-error`, returns `{:ctx … :target …}`. `state.cljc` — helpers both share (state key, paths, nodes,
-  options, actions). The invoke behaviour is tested through `transition`, in the interpreter ns.
+- `transition.cljc` — `transition` (a macrostep): a loop over steps; when a step enters a state
+  with an `:invoke`, runs its `:src` (the only side effect) and steps again with the event it
+  raises. `step.cljc` — one transition (a microstep), pure, as a `->` pipeline over a step map:
+  `current-state` → `find-handler` (`:on-done` / `:on-error`: the state's `:invoke`; any other
+  event: machine/state `:on`) → `run-action` → `move-to-target` → `{:ctx … :entered …}` (`:entered` nil when
+  it stayed). `invoke.cljc` — `invoke-event`: `:src` → `[:on-done r]` / `[:on-error ex-data]`. `state.cljc` — helpers (state key, paths, nodes, options, actions).
   `domain.cljc` — Malli schemas.
   `mock_helpers.clj` — `make-machine-testable`. `test_helpers.cljc` — `test-machine`.
+- `test/taia/state_machines/transition_test.cljc` — integration tests: real machines through
+  `transition` (the machine semantics end to end). Not in the jar.
+- `dev/dev.clj` — enables RCF; `dev/user.clj` requires it at REPL start. Not in the jar.
 - `README.md` is the user documentation (cljdoc tree in `doc/cljdoc.edn`).
 
 ## Conventions
 
-- Tests are inline RCF `(tests …)` blocks in `src` (no `deftest`); `src` is the Kaocha test path.
+- Tests are RCF `(tests …)` blocks (no `deftest`): unit tests inline in `src`, one fn each with its
+  collaborators spied (`spy.core` in `with-redefs`); integration tests in `test/`. Both are Kaocha
+  test paths.
   Values bound with `def`, assertions top-level. rcf and spy are runtime deps because of this.
 - Keep it application-agnostic: nothing about Datastar, HTTP or UI here.
 

@@ -1,1 +1,1 @@
-{:paths ["src" "build.clj"]}
+{:paths ["src" "test" "dev" "build.clj"]}

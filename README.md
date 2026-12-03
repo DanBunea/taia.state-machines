@@ -76,16 +76,24 @@ loses keywords (JSON, for instance), coerce it back to keywords before calling `
 ## Invokes
 
 A state with `:invoke` runs its `:src` **synchronously, inside the same transition**, as soon as
-the state is entered:
+a transition takes a target into it. Its outcome is one more event for that state —
+`[:on-done result]` or `[:on-error ex-data]` — handled like any event, from the invoke's
+`:on-done` / `:on-error`:
 
 - `:src` is `(fn [ctx] -> result)`. It gets the ctx only — **not the event params**. Capture any
   param you need in the transition's `:actions` first, then read it from ctx.
 - Return value → `:on-done`, whose `:actions` is `(fn [ctx result] -> ctx)`; the result is not
   merged automatically.
 - `(throw (ex-info msg data))` → `:on-error`, whose `:actions` is `(fn [ctx ex-data] -> ctx)`.
+- `:on-done` and `:on-error` are reserved event names: they are always answered from the current
+  state's `:invoke`, never from an `:on`, so don't use them for your own events.
 - `:on-done` / `:on-error` accept the same forms as transitions, including conditional vectors
   (`:cond` there is `(fn [ctx result])`). If the target state has an invoke too, it runs next.
 - The `:invoke` key is always stripped from the result.
+- An invoke runs on **entry**, not whenever the machine is in its state: an event handled in the
+  invoking state without a target, or one it does not handle, does not run it again. A handler
+  that targets its own state does re-enter it, so the invoke runs again — a retry:
+  `:on-done [{:target :fetching :cond (fn [_ n] (< n 3))} {:target :done}]`.
 
 Because the invoke is synchronous, a caller never sees the invoking state unless an error path
 lands there: a one-shot request goes `review → saving → done` in one call.
@@ -162,14 +170,16 @@ stateDiagram-v2
 |-----------|------|
 | `taia.state-machines.core` | `transition` (Malli-instrumented), the schemas `MachineDefinition`, `Event`, `TransitionOpts`, `Context`, and `make-machine-testable` |
 | `taia.state-machines.test-helpers` | `test-machine` |
-| `taia.state-machines.hierarchical-state-machine` | the interpreter itself (`.cljc`) |
-| `taia.state-machines.invoke` | running one invoke and following its handler (used by the interpreter) |
-| `taia.state-machines.state` | helpers shared by the two |
+| `taia.state-machines.transition` | the interpreter: `transition` loops over steps, running the invoke of each state a step enters |
+| `taia.state-machines.step` | one transition, pure, a `->` pipeline: current state → handler → action → target |
+| `taia.state-machines.invoke` | an invoke's `:src` as an event: `[:on-done result]` / `[:on-error ex-data]` |
+| `taia.state-machines.state` | helpers the steps use: state key, paths, nodes, options, actions |
 
 ## Development
 
 ```shell
-bb test          # Kaocha + the inline RCF (tests …) blocks in src
+bb dev           # nREPL with RCF enabled: (tests …) blocks run as you evaluate them
+bb test          # Kaocha + the RCF (tests …) blocks: unit tests in src, integration tests in test
 bb coverage      # under Cloverage → target/coverage/index.html
 bb format        # cljfmt fix   (bb format:check to verify)
 bb jar           # target/taia.state-machines-<version>.jar

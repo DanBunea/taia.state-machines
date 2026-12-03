@@ -1,86 +1,13 @@
-(ns taia.state-machines.hierarchical-state-machine
+(ns taia.state-machines.transition-test
+  "Integration tests: real machines through `transition`, ctx out. The machine
+  semantics end to end — every step, invoke and chain together. Each step is
+  unit-tested next to its fn in src; here nothing is spied but the user's fns
+  (conditions, trace fns) and `step/warn`."
   (:require
-   [spy.core :as spy]
    [hyperfiddle.rcf :refer [tests]]
-   [taia.state-machines.invoke :as invoke]
-   [taia.state-machines.state :as state]))
-
-(defn- event-on-path [event-name]
-  [:on event-name])
-
-(defn- event-states-on-path [from-state event-name opts]
-  (concat
-   [:states]
-   (->> (state/state-path from-state opts)
-        (interpose :states)
-        vec)
-   [:on
-    event-name]))
-
-(defn- warn [text]
-  (println ::warn text))
-
-(defn- warn-if-nil [text value]
-  (when (nil? value) (warn text))
-  value)
-
-(defn- find-start-point [machine from-state [event-name event-params] opts]
-  (let [on-path (event-on-path event-name)
-        states-path (event-states-on-path from-state event-name opts)
-        context (dissoc from-state (state/state-key-from-opts opts))
-        result (or (get-in machine on-path)
-                   (get-in machine states-path))]
-    (if (state/has-multiple-options? result)
-      (warn-if-nil
-       (str "No matching condition for the event " event-name ". Event params " (prn-str event-params) ". Machine: " (prn-str machine))
-       (state/first-matching-option result context event-params))
-      (warn-if-nil
-       (str "Event " event-name " not found!. Event params " (prn-str event-params) ". Paths: " (prn-str on-path)  " or " (prn-str states-path) " don't exist in machine: " (:id machine))
-       result))))
-
-(defn- at-target
-  "{state-key the-state-`target`-leads-to}, relative to where `ctx` is."
-  [ctx target opts]
-  {(state/state-key-from-opts opts) (state/new-state (state/state-path ctx opts) target)})
-
-(defn- target-state
-  "The state the start point leads to; none found → `from-state` as it is."
-  [start-point from-state opts]
-  (cond
-    (nil? start-point) from-state
-    (map? start-point) (at-target from-state
-                                  (or (:target start-point)
-                                      (get from-state (state/state-key-from-opts opts)))
-                                  opts)
-    :else              (at-target from-state start-point opts)))
-
-(defn- enter
-  "`ctx` has just entered its state: while that state has an :invoke whose
-  handler takes a target, run it and enter the target (a chain of invokes).
-  A handler with no target stays in the invoking state."
-  [machine ctx opts]
-  (if-let [invoke-config (:invoke (state/state-node machine (state/state-path ctx opts)))]
-    (let [{new-ctx :ctx target :target} (invoke/run invoke-config ctx opts)]
-      (if target
-        (recur machine (merge (at-target ctx target opts) new-ctx) opts)
-        (merge {(state/state-key-from-opts opts) (get ctx (state/state-key-from-opts opts))}
-               new-ctx)))
-    ctx))
-
-(defn transition
-  ([machine from-state [event-name event-params]]
-   (transition machine from-state [event-name event-params] {}))
-  ([machine from-state [event-name event-params] opts]
-   (let [context (dissoc from-state (state/state-key-from-opts opts) :invoke)
-         start-point (find-start-point machine from-state [event-name event-params] opts)]
-     (enter machine
-            (merge (target-state start-point from-state opts)
-                   (state/run-action opts (:actions start-point) context [event-name event-params]))
-            opts))))
-
-;;; Tests — transition. Real machines in, ctx out: the machine semantics are
-;;; transition's own behaviour, so nothing in it is spied but the user's fns
-;;; (conditions, trace fns) and `warn`.
+   [spy.core :as spy]
+   [taia.state-machines.transition :refer [transition]]
+   [taia.state-machines.step :as step]))
 
 (tests
  "transition from a state to another — every kind of target, flat and nested"
@@ -284,28 +211,28 @@
                             {:target :C :cond (fn [_ _] false)}]}}
              :B {}
              :C {}}})
- (with-redefs [warn (spy/spy)]
+ (with-redefs [step/warn (spy/spy)]
    (transition machine {:_state :A} [:EC2 {}])
    := {:_state :A}
-   (spy/called-once-with? warn (str "No matching condition for the event :EC2. Event params {}\n. Machine: "
-                                    (prn-str machine)))
+   (spy/called-once-with? step/warn (str "No matching condition for the event :EC2. Event params {}\n. Machine: "
+                                         (prn-str machine)))
    := true))
 
 (tests
  "a current state the machine does not have: it warns, and the state is left as it was"
- (with-redefs [warn (spy/spy)]
+ (with-redefs [step/warn (spy/spy)]
    (transition {:states {:A {}}} {:_state :not-exists} [:EC2 {}])
    := {:_state :not-exists}
-   (spy/called-once-with? warn (str "Event :EC2 not found!. Event params {}\n. "
-                                    "Paths: [:on :EC2]\n or (:states :not-exists :on :EC2)\n don't exist in machine: "))
+   (spy/called-once-with? step/warn (str "Event :EC2 not found!. Event params {}\n. "
+                                         "Paths: [:on :EC2]\n or (:states :not-exists :on :EC2)\n don't exist in machine: "))
    := true)
 
  "an event the state does not have: it warns, and the state is left as it was"
- (with-redefs [warn (spy/spy)]
+ (with-redefs [step/warn (spy/spy)]
    (transition {:states {:A {}}} {:_state :A} [:NOT-EXISTING {}])
    := {:_state :A}
-   (spy/called-once-with? warn (str "Event :NOT-EXISTING not found!. Event params {}\n. "
-                                    "Paths: [:on :NOT-EXISTING]\n or (:states :A :on :NOT-EXISTING)\n don't exist in machine: "))
+   (spy/called-once-with? step/warn (str "Event :NOT-EXISTING not found!. Event params {}\n. "
+                                         "Paths: [:on :NOT-EXISTING]\n or (:states :A :on :NOT-EXISTING)\n don't exist in machine: "))
    := true))
 
 (tests
@@ -672,3 +599,41 @@
                                      [:inv-b src-b {:a 1}]]
  (spy/calls traced-chain-action) := [[:on-done act-a {} {:v 1}]
                                      [:on-done act-b {:a 1} {:v 2}]])
+
+;;; The stop rule: an invoke runs when a step takes a target into its state —
+;;; not whenever the machine ends up there. Self-targets (retry) re-enter.
+
+(tests
+ "an event handled in an invoking state without a target: the invoke does not run again"
+ ;; a def because identity matters: the spy counts the src's calls
+ (def ^:private save! (spy/spy (fn [_] {:id 1})))
+ (transition {:states {:saving {:invoke {:src save!}
+                                :on {:TOUCH {:actions (fn [ctx _] (assoc ctx :touched true))}}}}}
+             {:_state :saving}
+             [:TOUCH {}])
+ := {:_state :saving :touched true}
+ (spy/not-called? save!) := true)
+
+(tests
+ "an event an invoking state does not handle: it warns, the invoke does not run again"
+ (def ^:private save! (spy/spy (fn [_] {:id 1})))
+ (with-redefs [step/warn (spy/spy)]
+   (transition {:states {:saving {:invoke {:src save!}}}}
+               {:_state :saving}
+               [:INIT {}])
+   := {:_state :saving}
+   (spy/not-called? save!) := true))
+
+(tests
+ "an :on-done targeting its own state re-enters it: the invoke runs again (a retry)"
+ (transition {:states {:a {:on {:START :fetching}}
+                       :fetching {:invoke {:src (fn [ctx] (inc (:attempts ctx 0)))
+                                           :on-done [{:target :fetching
+                                                      :cond (fn [_ n] (< n 3))
+                                                      :actions (fn [ctx n] (assoc ctx :attempts n))}
+                                                     {:target :done
+                                                      :actions (fn [ctx n] (assoc ctx :attempts n))}]}}
+                       :done {}}}
+             {:_state :a}
+             [:START {}])
+ := {:_state :done :attempts 3})

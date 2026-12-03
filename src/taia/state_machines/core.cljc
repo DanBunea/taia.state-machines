@@ -1,6 +1,6 @@
 (ns taia.state-machines.core
   (:require
-   [taia.state-machines.hierarchical-state-machine :as hsm]
+   [taia.state-machines.transition :as transition]
    #?(:clj [taia.state-machines.domain :as domain])
    #?(:clj [taia.state-machines.mock-helpers :as mock-helpers])
    #?(:clj [malli.experimental :as mx])))
@@ -31,12 +31,12 @@
      ([machine :- domain/MachineDefinition
        from-state :- domain/Context
        [event-name event-params] :- domain/Event]
-      (hsm/transition machine from-state [event-name event-params]))
+      (transition/transition machine from-state [event-name event-params]))
      ([machine :- domain/MachineDefinition
        from-state :- domain/Context
        [event-name event-params] :- domain/Event
        opts :- domain/TransitionOpts]
-      (hsm/transition machine from-state [event-name event-params] opts)))
+      (transition/transition machine from-state [event-name event-params] opts)))
 
    :cljs
    (defn transition
@@ -45,9 +45,9 @@
       An event the machine handles nowhere logs a warning and returns the
       context unchanged."
      ([machine from-state [event-name event-params]]
-      (hsm/transition machine from-state [event-name event-params]))
+      (transition/transition machine from-state [event-name event-params]))
      ([machine from-state [event-name event-params] opts]
-      (hsm/transition machine from-state [event-name event-params] opts))))
+      (transition/transition machine from-state [event-name event-params] opts))))
 
 #?(:clj
    (def make-machine-testable

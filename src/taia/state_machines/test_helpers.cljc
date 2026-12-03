@@ -183,7 +183,7 @@
  :throws #?(:clj ExceptionInfo :cljs ExceptionInfo))
 
 ;;; Tests — run-single-transition. The machine is not run: sm/transition is a
-;;; spy (transition's semantics are tested in hierarchical-state-machine), and
+;;; spy (transition's semantics are tested in test/…/transition_test), and
 ;;; so are fn->keyword and resolve-invoke-mock (tested above).
 
 (tests

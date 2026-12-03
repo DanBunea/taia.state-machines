@@ -1,5 +1,7 @@
 {:tasks
  {:init (println "taia.state-machines")
+  dev          {:doc "Start an nREPL (writes .nrepl-port) with dev/ and test/ on the classpath and RCF enabled"
+                :task (clojure "-M:dev -m nrepl.cmdline")}
   test         {:doc "Run the unit tests (Kaocha + RCF inline tests)"
                 :task (apply clojure "-M:test" *command-line-args*)}
   coverage     {:doc "Unit tests under Cloverage; HTML report in target/coverage/index.html"
