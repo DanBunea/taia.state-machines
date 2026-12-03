@@ -37,7 +37,7 @@
                         :connection (str "scm:git:" scm-url ".git")
                         :developerConnection "scm:git:git@github.com:DanBunea/taia.state-machines.git"
                         :tag (str "v" v)}
-                  :pom-data [[:description "Hierarchical state machines as Clojure data: nested states, guards, actions and synchronous invokes, interpreted by one pure transition function."]
+                  :pom-data [[:description "Hierarchical state machines as Clojure data: nested states, guards, actions and synchronous invokes, run by one transition function. XState-style, extracted from taia.ds."]
                              [:url scm-url]
                              [:licenses
                               [:license
