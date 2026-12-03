@@ -6,7 +6,7 @@ function, `transition`, interprets it. It started as the state machine inside
 
 ```clojure
 ;; deps.edn
-io.github.danbunea/taia.state-machines {:mvn/version "0.1.0"}
+io.github.danbunea/taia.state-machines {:mvn/version "0.1.3"}
 ```
 
 ```clojure
