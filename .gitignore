@@ -1,0 +1,10 @@
+target/
+.cpcache/
+.nrepl-port
+.lsp/
+.clj-kondo/.cache
+.portal/
+.calva/
+.idea/
+*.iml
+.clj-kondo/imports/

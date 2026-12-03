@@ -1,0 +1,5 @@
+{;; the malli-instrumented API and mock-helpers are JVM-only; cljs is not verified yet
+ :cljdoc/languages ["clj"]
+ :cljdoc.doc/tree
+ [["Readme" {:file "README.md"}]
+  ["Changelog" {:file "CHANGELOG.md"}]]}
