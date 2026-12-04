@@ -10,12 +10,6 @@
    [taia.state-machines.state :as state]
    [taia.state-machines.step :as step]))
 
-(defn- entered-invoke
-  "The :invoke of the state a step entered; nil when it entered none (it stayed)."
-  [machine {:keys [ctx entered]} opts]
-  (when entered
-    (:invoke (state/state-node machine (state/state-path ctx opts)))))
-
 (defn transition
   ([machine ctx event]
    (transition machine ctx event {}))
@@ -27,7 +21,7 @@
                               :event event
                               :opts opts})
            new-ctx (:ctx result)]
-       (if-let [invoke-config (entered-invoke machine result opts)]
+       (if-let [invoke-config (state/entered-invoke machine result opts)]
          (recur new-ctx
                 (invoke/invoke-event invoke-config
                                      (dissoc new-ctx (state/state-key-from-opts opts))

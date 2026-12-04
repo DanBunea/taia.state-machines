@@ -25,11 +25,14 @@ bb deploy        # jar + deploy to Clojars (CLOJARS_USERNAME / CLOJARS_PASSWORD)
   raises. `step.cljc` — one transition (a microstep), pure, as a `->` pipeline over a step map:
   `current-state` → `find-handler` (`:on-done` / `:on-error`: the state's `:invoke`; any other
   event: machine/state `:on`) → `run-action` → `move-to-target` → `{:ctx … :entered …}` (`:entered` nil when
-  it stayed). `invoke.cljc` — `invoke-event`: `:src` → `[:on-done r]` / `[:on-error ex-data]`. `state.cljc` — helpers (state key, paths, nodes, options, actions).
+  it stayed). `invoke.cljc` — `invoke-event`: `:src` → `[:on-done r]` / `[:on-error ex-data]`. `state.cljc` — helpers (state key, paths, nodes, options, actions, `entered-invoke`).
+  `flow.clj` — `machine-flow`: the same `step/step` and `invoke-event` as two core.async flow
+  procs instead of a loop (JVM only; core.async is an `:optional` dep, flow only in its alphas).
   `domain.cljc` — Malli schemas.
   `mock_helpers.clj` — `make-machine-testable`. `test_helpers.cljc` — `test-machine`.
 - `test/taia/state_machines/transition_test.cljc` — integration tests: real machines through
-  `transition` (the machine semantics end to end). Not in the jar.
+  `transition` (the machine semantics end to end). `flow_test.clj` — the same through a running
+  flow, checked against `transition`. Not in the jar.
 - `dev/dev.clj` — enables RCF; `dev/user.clj` requires it at REPL start. Not in the jar.
 - `README.md` is the user documentation (cljdoc tree in `doc/cljdoc.edn`).
 
