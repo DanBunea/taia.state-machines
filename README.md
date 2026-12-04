@@ -6,7 +6,7 @@ function, `transition`, interprets it. It started as the state machine inside
 
 ```clojure
 ;; deps.edn
-io.github.danbunea/taia.state-machines {:mvn/version "0.2.0"}
+io.github.danbunea/taia.state-machines {:mvn/version "0.2.7"}
 ```
 
 ```clojure
@@ -238,9 +238,9 @@ bb test          # Kaocha + the RCF (tests …) blocks: unit tests in src, integ
 bb coverage      # under Cloverage → target/coverage/index.html
 bb format        # cljfmt fix   (bb format:check to verify)
 bb flow-gif      # regenerate docs/img/coffee-*.svg from scripts/coffee_flow_svg.clj, render the GIFs (npm ci in scripts/ first)
-bb jar           # target/taia.state-machines-<version>.jar
+bb jar           # target/taia.state-machines-<version>.jar (the version is `version` in build.clj)
 bb install       # jar + install into ~/.m2
-bb deploy        # jar + deploy to Clojars (CLOJARS_USERNAME / CLOJARS_PASSWORD)
+bb deploy        # jar + deploy to Clojars (CLOJARS_USERNAME / CLOJARS_PASSWORD); refuses unless README, CHANGELOG and tag v<version> agree
 ```
 
 ## License

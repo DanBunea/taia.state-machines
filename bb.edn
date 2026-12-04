@@ -15,9 +15,9 @@
                           (shell {:dir "scripts"} "node render-flow.mjs ../docs/img/coffee-actions.svg ../docs/img/coffee-actions.gif 10 25.5")
                           (shell {:dir "scripts"} "node render-flow.mjs ../docs/img/coffee-invoke.svg ../docs/img/coffee-invoke.gif 10 31.5")
                           (shell {:dir "scripts"} "node render-flow.mjs ../docs/img/coffee-flow.svg ../docs/img/coffee-flow.gif 10 28"))}
-  jar          {:doc "Build target/taia.state-machines-<version>.jar (pass :version \"x.y.z\" to override)"
+  jar          {:doc "Build target/taia.state-machines-<version>.jar: `version` in build.clj (pass :version \"x.y.z\" for a local build)"
                 :task (apply clojure "-T:build jar" *command-line-args*)}
   install      {:doc "Build and install the jar into ~/.m2"
                 :task (apply clojure "-T:build install" *command-line-args*)}
-  deploy       {:doc "Build and deploy to Clojars (needs CLOJARS_USERNAME / CLOJARS_PASSWORD)"
+  deploy       {:doc "Build and deploy to Clojars (needs CLOJARS_USERNAME / CLOJARS_PASSWORD); refuses unless the README pin, the CHANGELOG heading and the v<version> tag on HEAD agree"
                 :task (apply clojure "-T:build deploy" *command-line-args*)}}}

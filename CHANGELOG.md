@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 — 2026-12-04
+## 0.2.7 — 2026-12-04
 
 - `taia.state-machines.flow`: `machine-flow`, a core.async flow config running the same steps
   and invokes as `transition`, out on one channel as `{:id :ctx :event :entered :done?}`. With

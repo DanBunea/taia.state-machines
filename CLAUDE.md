@@ -11,10 +11,14 @@ bb dev           # nREPL with dev/ + test/ on the classpath and RCF enabled
 bb test          # Kaocha + RCF inline tests (clojure -M:test)
 bb coverage      # under Cloverage → target/coverage/index.html
 bb format        # cljfmt fix   (bb format:check to verify)
-bb jar           # target/taia.state-machines-<version>.jar (:version "x.y.z" to override)
+bb jar           # target/taia.state-machines-<version>.jar (`version` in build.clj; :version "x.y.z" for a local build)
 bb install       # jar + install into ~/.m2
 bb deploy        # jar + deploy to Clojars (CLOJARS_USERNAME / CLOJARS_PASSWORD)
 ```
+
+A release: bump `version` in `build.clj`, pin it in the README, give it a `## <version> — <date>`
+heading in the CHANGELOG, commit, tag `v<version>` on that commit and push the tag, then `bb deploy`.
+`deploy` refuses to run until all of that agrees (cljdoc reads the README and `doc/` from the tag).
 
 ## Layout
 
