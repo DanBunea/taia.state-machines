@@ -5,7 +5,11 @@
         ;; RCF `(tests …)` blocks live in src and spy.core is required by the
         ;; state machine, so both are runtime deps (no-ops unless rcf is enabled).
         com.hyperfiddle/rcf  {:mvn/version "20220926-202227"}
-        tortue/spy           {:mvn/version "2.13.0"}}
+        tortue/spy           {:mvn/version "2.13.0"}
+        ;; only for taia.state-machines.flow (transition as a core.async flow):
+        ;; optional, so a pom consumer adds it itself. Flow ships only in the
+        ;; core.async alphas (the 1.9.865 release left it out).
+        org.clojure/core.async {:mvn/version "1.10.874-alpha3" :optional true}}
 
  :aliases
  {;; a REPL with RCF enabled (dev/user.clj requires dev/dev.clj): bb dev

@@ -6,7 +6,7 @@ function, `transition`, interprets it. It started as the state machine inside
 
 ```clojure
 ;; deps.edn
-io.github.danbunea/taia.state-machines {:mvn/version "0.1.3"}
+io.github.danbunea/taia.state-machines {:mvn/version "0.2.0"}
 ```
 
 ```clojure
@@ -102,6 +102,56 @@ a transition takes a target into it. Its outcome is one more event for that stat
 Because the invoke is synchronous, a caller never sees the invoking state unless an error path
 lands there: a one-shot request goes `review → saving → done` in one call.
 
+## Async: a core.async flow
+
+![The same BREW through machine-flow with {:async? true}: :brewing comes out while brew! runs, then :served, :done? true](docs/img/coffee-flow.gif)
+
+`taia.state-machines.flow` runs the same steps and invokes as `transition`, as a
+[core.async flow](https://clojure.github.io/core.async/flow.html) instead of a loop: a `:machine`
+proc runs each step (pure), an `:invoke` proc runs each `:src`, and the two pass events back and
+forth, so a slow `:src` blocks no caller. Events go in at `[:machine :events]`; one channel, the
+flow's out, gets `{:id :ctx :event :entered :done?}` per microstep. With `:async? true` in the
+opts every microstep comes out as it happens, the last with `:done? true`; without it, only that
+last one — the ctx `transition` returns.
+
+It is JVM-only and needs core.async with flow, an optional dependency you add yourself (flow ships
+only in the core.async alphas):
+
+```clojure
+;; deps.edn
+org.clojure/core.async {:mvn/version "1.10.874-alpha3"}
+```
+
+```clojure
+(require '[clojure.core.async :as async]
+         '[clojure.core.async.flow :as flow]
+         '[taia.state-machines.flow :refer [machine-flow]])
+
+(def out (async/chan 100))
+(def f (flow/create-flow (machine-flow machine {:out-ch out
+                                                :opts {:async? true}})))   ; transition's opts + :async?
+(flow/start f)
+(flow/resume f)
+
+;; the wizard above, submitting from :review
+(flow/inject f [:machine :events] [{:id "form-1" :ctx {:_state [:editing :review]} :event [:SUBMIT {}]}])
+(async/<!! out) ;=> {:id "form-1" :ctx {:_state :saving …} :event [:SUBMIT {}] :entered :saving :done? false}
+(async/<!! out) ;=> {:id "form-1" :ctx {:_state :done …} :event [:on-done …] :entered :done :done? true}
+```
+
+- The ctx travels in the messages and the procs keep none, so one flow runs any number of
+  machine instances. Any other key you put on the message (an `:id`, a reply promise, a trace
+  context) rides along, through the invoke and back, onto every message out.
+- Send the next event for an `:id` only after its `:done?` message: an event sent earlier steps
+  from the ctx you gave it, not from the one the invoke is still producing.
+- Keep the out channel drained: the machine waits on a full one.
+- Invokes run one at a time, in arrival order, across all ids.
+- An action or guard that throws, or a `:src` that throws something other than an `ex-info`
+  (an `ex-info` is its `:on-error`), ends the run: the last message, `:done? true`, carries the
+  `:error`, and the ctx it stepped from.
+- `:around-invoke`, `(fn [msg run] … (run) …)` given to `machine-flow`, runs each `:src`: bind
+  a trace or logging context from the message, say.
+
 ## Testing a machine
 
 `transition` is pure: `(transition machine {:state :a :memory {}} [:GO {}] {:state-key :state})`.
@@ -177,7 +227,8 @@ stateDiagram-v2
 | `taia.state-machines.transition` | the interpreter: `transition` loops over steps, running the invoke of each state a step enters |
 | `taia.state-machines.step` | one transition, pure, a `->` pipeline: current state → handler → action → target |
 | `taia.state-machines.invoke` | an invoke's `:src` as an event: `[:on-done result]` / `[:on-error ex-data]` |
-| `taia.state-machines.state` | helpers the steps use: state key, paths, nodes, options, actions |
+| `taia.state-machines.state` | helpers the steps use: state key, paths, nodes, options, actions, the invoke a step entered |
+| `taia.state-machines.flow` | `machine-flow`: the same steps and invokes as a core.async flow (JVM, optional core.async) |
 
 ## Development
 

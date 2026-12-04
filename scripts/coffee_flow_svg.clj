@@ -2,8 +2,9 @@
 ;;
 ;;   coffee-actions.svg  REPL transitions through states, guards and actions
 ;;   coffee-invoke.svg   one transition, two steps: an invoke's outcome is an event
+;;   coffee-flow.svg     the same BREW through a core.async flow, {:async? true}
 ;;
-;;   bb flow-gif        ; writes both SVGs, then renders both GIFs
+;;   bb flow-gif        ; writes the SVGs, then renders the GIFs
 ;;
 ;; The machine on the left, a REPL on the right, a caption strip below. Each
 ;; scene is a timeline of steps: REPL lines appear, an event flies to the
@@ -281,7 +282,7 @@
   (str
    (rect repl-box :rx 16 :fill CHROME :stroke CHROME :stroke-width 1.5)
    (text 818 130 "REPL" :font-size 13 :font-weight 600 :fill "#9ca3af" :letter-spacing "0.08em")
-   (text 1230 130 "taia.state-machines.core" :font-size 11 :fill c-comment :text-anchor "end" :font-family MONO)
+   (text 1230 130 (:ns *repl* "taia.state-machines.core") :font-size 11 :fill c-comment :text-anchor "end" :font-family MONO)
    (str/join (for [[k at] (:fns *repl*)] (fn-highlight k at)))
    (str/join
     (for [{:keys [i at s kind]} lines]
@@ -511,7 +512,182 @@
                   {:i 24 :at 26.6 :s ";;     :error :no-water}" :kind :result}])))
    glow-targets))
 
-;;; Write both
+;;; ---------------------------------------------------------------------------
+;;; Scene 3 — the same BREW through a core.async flow, {:async? true}
+;;; ---------------------------------------------------------------------------
+
+(def OUT-C "#0f766e")
+
+(def flow-box {:x 32 :y 96 :w 744 :h 494})
+(def mproc-box {:x 72 :y 160 :w 320 :h 172})
+(def iproc-box {:x 72 :y 410 :w 320 :h 156})
+(def out-box {:x 468 :y 160 :w 288 :h 406})
+(def brew-badge {:x 92 :y 494 :w 280 :h 50})
+(def bar {:x 166 :y 513 :w 190 :h 12})
+(def card-1 {:x 484 :y 226 :w 256 :h 84})
+(def card-2 {:x 484 :y 330 :w 256 :h 102})
+
+(def chips
+  {:ready   {:x 88  :y 262 :w 92 :h 40}
+   :brewing {:x 188 :y 262 :w 92 :h 40}
+   :served  {:x 288 :y 262 :w 92 :h 40}})
+
+(def wires
+  ;; key → {:path :label [x y anchor text]}
+  {:events     {:path [[232 112] [232 156]] :label [244 142 "start" ":events"]}
+   :to-invoke  {:path [[172 332] [172 406]] :label [162 374 "end" ":to-invoke"]}
+   :to-machine {:path [[292 410] [292 336]] :label [302 374 "start" ":to-machine"]}
+   :out        {:path [[392 236] [480 236]] :label [436 226 "middle" ":out"]}})
+
+(defn draw-wires
+  "Every wire in grey; in pink during the [t0 t1] windows the steps' :arrows give it."
+  []
+  (str/join
+   (for [[k {:keys [path] [x y anchor label] :label}] wires
+         :let [ws (windows :arrows k)
+               lbl (fn [c w] (text x y (esc label) :text-anchor anchor :font-size 13 :font-family MONO
+                                   :fill c :font-weight w))]]
+     (str (arrow-path path WIRE 2.5 "arrow")
+          (lbl ACCENT-TEXT 400)
+          (when (seq ws)
+            (str "<g opacity=\"0\">"
+                 (anim-opacity (concat [[0 0]] (mapcat (fn [[t0 t1]] [[t0 0] [(+ t0 0.2) 1] [(- t1 0.3) 1] [t1 0]]) ws)))
+                 (arrow-path path PINK 4 "arrow-lit")
+                 (lbl PINK 700)
+                 "</g>"))))))
+
+(defn chip [k b windows]
+  (str (rect b :rx 10 :fill "#ffffff" :stroke BOX-BORDER :stroke-width 1.2)
+       (when (seq windows)
+         (str "<g opacity=\"0\">"
+              (anim-opacity (concat [[0 0]] (mapcat (fn [[t0 t1]] [[t0 0] [(+ t0 0.2) 1] [(- t1 0.2) 1] [t1 0]]) windows)))
+              (rect b :rx 10 :fill ACCENT-BG :stroke PINK :stroke-width 2.5)
+              "</g>"))
+       (text (+ (:x b) (/ (:w b) 2)) (+ (:y b) 26) (esc (str k))
+             :text-anchor "middle" :font-size 14 :font-weight 600 :font-family MONO :fill TEXT)))
+
+(defn out-card [b at lines done?]
+  (appear at
+          (str (rect b :rx 10 :fill (if done? ACCENT-BG "#ffffff") :stroke (if done? PINK OUT-C) :stroke-width 2)
+               (str/join (map-indexed (fn [j l] (code-line (+ (:x b) 14) (+ (:y b) 24 (* 18 j)) [l] {:size 12}))
+                                      lines)))))
+
+(defn flow-panel [{:keys [state-timeline brew-run]}]
+  (let [cw (current-windows state-timeline)
+        [r0 r1] brew-run]
+    (str
+     (rect flow-box :rx 16 :fill "#ffffff" :fill-opacity "0.55" :stroke BOX-BORDER :stroke-width 1.5)
+     (text 52 136 "flow" :font-size 13 :font-weight 600 :fill MUTED :letter-spacing "0.08em")
+     (text 756 136 "(machine-flow coffee {:opts {:async? true}})" :font-size 12 :font-family MONO :fill MUTED :text-anchor "end")
+     ;; the :machine proc
+     (rect mproc-box :rx 14 :fill "#ffffff" :stroke BOX-BORDER :stroke-width 1.5)
+     (text 92 194 ":machine" :font-size 18 :font-weight 700 :font-family MONO :fill TEXT)
+     (text 92 220 "step/step — one step, pure" :font-size 13 :fill MUTED)
+     (str/join (for [[k b] chips] (chip k b (cw k))))
+     ;; the :invoke proc
+     (rect iproc-box :rx 14 :fill "#ffffff" :stroke BOX-BORDER :stroke-width 1.5)
+     (text 92 444 ":invoke" :font-size 18 :font-weight 700 :font-family MONO :fill TEXT)
+     (text 92 470 "invoke-event — runs the :src" :font-size 13 :fill MUTED)
+     (rect brew-badge :rx 12 :fill "#fff7ed" :stroke "#fdba74" :stroke-width 1.2)
+     (code-line 106 524 [["brew!" INVOKE-C]] {:size 14})
+     (rect bar :rx 6 :fill "#ffedd5")
+     (str "<rect x=\"" (:x bar) "\" y=\"" (:y bar) "\" width=\"0\" height=\"" (:h bar) "\" rx=\"6\" fill=\"" INVOKE-C "\">"
+          "<animate attributeName=\"width\" values=\"0;0;" (:w bar) ";" (:w bar) ";0;0\" keyTimes=\"0;"
+          (kt r0) ";" (kt r1) ";" (kt (+ r1 1.4)) ";" (kt (+ r1 1.41)) ";1\" " (dur) "/></rect>")
+     (str "<g opacity=\"0\">" (window r0 r1)
+          (text (+ (:x bar) (:w bar)) (- (:y bar) 6) "running…" :font-size 11 :fill INVOKE-C :text-anchor "end")
+          "</g>")
+     ;; the out channel
+     (rect out-box :rx 14 :fill "#ffffff" :stroke OUT-C :stroke-width 1.5)
+     (text 484 194 "out-ch" :font-size 16 :font-weight 700 :font-family MONO :fill OUT-C)
+     (text 484 214 "every step; the last one :done? true" :font-size 12 :fill MUTED)
+     (draw-wires))))
+
+(def flow-glow-targets
+  {:mproc [mproc-box 14]
+   :iproc [iproc-box 14]
+   :out   [out-box 14]
+   :repl  [repl-box 16]})
+
+(def flow-repl
+  {:y0 160 :lh 17 :size 12 :fns {} :ns "taia.state-machines.flow"})
+
+(defn flow-steps []
+  [{:t [0.0 4.5]
+    :glow [:mproc :iproc]
+    :title "transition's loop, as two procs in a cycle"
+    :text [":machine runs one step at a time (pure); entering a state with an :invoke sends it to :invoke,"
+           "which runs the :src and sends the event it raised back. One channel in, one out."]}
+   {:t [4.5 8.0]
+    :packets [{:path [[800 (- (ly 7) 5)] [786 (- (ly 7) 5)] [786 112] [232 112] [232 156]]
+               :move [5.2 6.6] :label "[:BREW {}]" :color EVENT-C}]
+    :arrows [[:events 5.6 7.4]]
+    :title "Step 1: BREW → :brewing"
+    :text ["The event goes in at [:machine :events], with the ctx it steps from. An ordinary step:"
+           "BREW, target :brewing — a state with an :invoke."]}
+   {:t [8.0 13.5]
+    :packets [{:path [[172 332] [172 406]] :move [8.2 9.2] :label "brew!" :color INVOKE-C}
+              {:path [[392 236] [612 236] [612 266]] :move [8.2 9.2] :label ":brewing" :color OUT-C}]
+    :arrows [[:to-invoke 8.2 9.8] [:out 8.2 9.8]]
+    :title "{:async? true}: the step comes out at once, while brew! runs"
+    :text ["The invoke goes to :invoke, and the step to the out channel: :done? false. The caller sees :brewing"
+           "while the coffee is still being made — transition alone returns only when it is done."]}
+   {:t [13.5 17.5]
+    :glow [:iproc]
+    :packets [{:path [[292 410] [292 336]] :move [15.0 16.2] :label "[:on-done {:cup :espresso}]" :color INVOKE-C}]
+    :arrows [[:to-machine 15.0 16.8]]
+    :title "brew! returns: [:on-done …] goes back to :machine"
+    :text ["invoke-event turns the result into the next event ([:on-error ex-data] had it thrown)"
+           "and sends it, with the ctx, back to the machine at :from-invoke."]}
+   {:t [17.5 23.0]
+    :packets [{:path [[392 236] [612 236] [612 376]] :move [18.0 19.2] :label ":served" :color OUT-C}]
+    :arrows [[:out 18.0 19.8]]
+    :title "Step 2: keep-cup, → :served — the last, :done? true"
+    :text [":served has no invoke, so this step is the last: :done? true, and its ctx is what transition"
+           "returns. Send the next event for this :id only after it."]}
+   {:t [23.0 28.0]
+    :glow [:out :repl]
+    :title "One channel out: every step, the last :done?"
+    :text ["Without :async?, only the :done? message comes out. Either way the ctx travels in the messages,"
+           "so one flow runs any number of machines, told apart by :id."]}])
+
+(defn flow-scene []
+  (page
+   {:title "taia.state-machines — transition as a core.async flow"
+    :subtitle "with {:async? true} every step comes out as it happens; the last one is :done? true"
+    :generated "The coffee machine: BREW through machine-flow, {:async? true}"}
+   (str
+    (flow-panel {:state-timeline [[0 :ready] [6.8 :brewing] [17.6 :served]]
+                 :brew-run [9.4 15.0]})
+    (out-card card-1 9.2 ["{:id 1 :done? false"
+                          " :entered :brewing"
+                          " :ctx {:_state :brewing …}}"] false)
+    (out-card card-2 19.2 ["{:id 1 :done? true"
+                           " :entered :served"
+                           " :ctx {:_state :served"
+                           "       :cup :espresso …}}"] true)
+    (appear 23.4 (text 484 456 "↑ without :async?, only this one" :font-size 12 :font-weight 600 :fill PINK))
+    (repl-panel [{:i 0 :at 0 :s "(def out (async/chan 100))"}
+                 {:i 1 :at 0 :s "(def f (flow/create-flow"}
+                 {:i 2 :at 0 :s "         (machine-flow coffee"}
+                 {:i 3 :at 0 :s "           {:out-ch out :opts {:async? true}})))"}
+                 {:i 4 :at 0 :s "(flow/start f) (flow/resume f)"}
+                 {:i 6 :at 4.7 :s "(flow/inject f [:machine :events]"}
+                 {:i 7 :at 4.9 :s "  [{:id 1 :event [:BREW {}]"}
+                 {:i 8 :at 5.0 :s "    :ctx {:_state :ready :credit 2 :water 3}}])"}
+                 {:i 10 :at 10.2 :s "(<!! out)"}
+                 {:i 11 :at 10.8 :s ";; => {:id 1 :event [:BREW {}] :entered :brewing" :kind :result}
+                 {:i 12 :at 10.8 :s ";;     :done? false" :kind :result}
+                 {:i 13 :at 10.8 :s ";;     :ctx {:_state :brewing :credit 2 :water 3}}" :kind :result}
+                 {:i 14 :at 11.8 :s ";; brew! still running — the caller is free" :kind :trace}
+                 {:i 16 :at 19.8 :s "(<!! out)"}
+                 {:i 17 :at 20.4 :s ";; => {:id 1 :event [:on-done {:cup :espresso}]" :kind :result}
+                 {:i 18 :at 20.4 :s ";;     :entered :served :done? true" :kind :result}
+                 {:i 19 :at 20.4 :s ";;     :ctx {:_state :served :credit 0 :water 2" :kind :result}
+                 {:i 20 :at 20.4 :s ";;           :cup :espresso}}" :kind :result}]))
+   flow-glow-targets))
+
+;;; Write them
 
 (defn write! [file T repl steps scene]
   (binding [*T* T *repl* repl]
@@ -521,3 +697,4 @@
 
 (write! "docs/img/coffee-actions.svg" 25.5 actions-repl actions-steps actions-scene)
 (write! "docs/img/coffee-invoke.svg" 31.5 invoke-repl invoke-steps invoke-scene)
+(write! "docs/img/coffee-flow.svg" 28.0 flow-repl flow-steps flow-scene)

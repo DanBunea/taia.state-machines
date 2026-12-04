@@ -62,6 +62,14 @@
       action-trace-fn (action-trace-fn event action ctx params)
       :else           (action ctx params))))
 
+(defn entered-invoke
+  "The :invoke of the state a step (`{:ctx … :entered …}`) entered; nil when it
+  entered none: it stayed, even in a state with an :invoke (that invoke already
+  ran when the state was entered)."
+  [machine {:keys [ctx entered]} opts]
+  (when entered
+    (:invoke (state-node machine (state-path ctx opts)))))
+
 ;;; Tests — state-key-from-opts
 
 (tests
@@ -165,3 +173,22 @@
  (run-action {:action-trace-fn trace} action {:a 1} [:GO {:x 1}])
  := {:traced true}
  (spy/called-once-with? trace :GO action {:a 1} {:x 1}) := true)
+
+;;; Tests — entered-invoke
+
+(tests
+ "a step that entered a state with an :invoke: that invoke"
+ (entered-invoke {:states {:B {:invoke {:src :s}}}} {:ctx {:_state :B} :entered :B} {})
+ := {:src :s}
+
+ "a nested state, under the :state-key given"
+ (entered-invoke {:states {:C {:states {:C1 {:invoke {:src :s}}}}}}
+                 {:ctx {:st [:C :C1]} :entered [:C :C1]}
+                 {:state-key :st})
+ := {:src :s}
+
+ "a step that entered a state without an :invoke: nil"
+ (entered-invoke {:states {:B {}}} {:ctx {:_state :B} :entered :B} {}) := nil
+
+ "a step that stayed in a state with an :invoke: nil"
+ (entered-invoke {:states {:B {:invoke {:src :s}}}} {:ctx {:_state :B} :entered nil} {}) := nil)

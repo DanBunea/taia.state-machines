@@ -15,7 +15,7 @@
 
 (defn- version [opts]
   (or (some-> (:version opts) str)
-      (format "0.1.%s" (or (try (b/git-count-revs nil) (catch Exception _ nil)) "0"))))
+      (format "0.2.%s" (or (try (b/git-count-revs nil) (catch Exception _ nil)) "0"))))
 
 (defn- jar-file [v] (format "target/%s-%s.jar" (name lib) v))
 
@@ -37,7 +37,7 @@
                         :connection (str "scm:git:" scm-url ".git")
                         :developerConnection "scm:git:git@github.com:DanBunea/taia.state-machines.git"
                         :tag (str "v" v)}
-                  :pom-data [[:description "Hierarchical state machines as Clojure data: nested states, guards, actions and synchronous invokes, run by one transition function. XState-style, extracted from taia.ds."]
+                  :pom-data [[:description "Hierarchical state machines as Clojure data: nested states, guards, actions and invokes, run by one transition function or as a core.async flow. XState-style, extracted from taia.ds."]
                              [:url scm-url]
                              [:licenses
                               [:license
